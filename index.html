@@ -1,0 +1,1239 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copiloto de Automações — MobiGo</title>
+<meta name="description" content="Documentação do Copiloto de Automações da MobiGo: método de levantamento, skills, modelo de dados e registro de oportunidades.">
+<style>
+  /* ---------- Tokens de tema ---------- */
+  :root {
+    --bg: #ffffff;
+    --bg-soft: #f5f8f7;
+    --surface: #ffffff;
+    --border: #e3eae7;
+    --border-strong: #cfdad6;
+    --text: #14201d;
+    --text-muted: #5d6d69;
+    --accent: #0e9f6e;
+    --accent-strong: #0a7d57;
+    --accent-soft: rgba(14, 159, 110, .10);
+    --accent-contrast: #ffffff;
+    --code-bg: #f1f5f3;
+    --code-block-bg: #f7faf9;
+    --warn-bg: #fff8e6;
+    --warn-border: #e6b422;
+    --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 12px 32px -18px rgba(16, 24, 40, .35);
+    --sidebar-w: 312px;
+    --topbar-h: 60px;
+    --radius: 12px;
+  }
+
+  html[data-theme="dark"] {
+    --bg: #0c1116;
+    --bg-soft: #0f161d;
+    --surface: #111a22;
+    --border: #1e2a35;
+    --border-strong: #2b3a47;
+    --text: #e6eef4;
+    --text-muted: #93a5b3;
+    --accent: #3ddc97;
+    --accent-strong: #6ff0b6;
+    --accent-soft: rgba(61, 220, 151, .12);
+    --accent-contrast: #06231a;
+    --code-bg: #18232c;
+    --code-block-bg: #101a22;
+    --warn-bg: #2a2213;
+    --warn-border: #a9812a;
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4), 0 18px 40px -22px rgba(0, 0, 0, .9);
+  }
+
+  *, *::before, *::after { box-sizing: border-box; }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif;
+    font-size: 16px;
+    line-height: 1.7;
+    -webkit-font-smoothing: antialiased;
+    transition: background-color .25s ease, color .25s ease;
+  }
+
+  /* ---------- Topbar ---------- */
+  .topbar {
+    position: fixed;
+    inset: 0 0 auto 0;
+    height: var(--topbar-h);
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 0 18px;
+    background: color-mix(in srgb, var(--bg) 82%, transparent);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+    z-index: 60;
+  }
+
+  .topbar-title {
+    font-size: .9rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: .01em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .topbar-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+
+  .icon-btn, .theme-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    height: 38px;
+    min-width: 38px;
+    padding: 0 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: var(--surface);
+    color: var(--text);
+    font: inherit;
+    font-size: .85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .18s, border-color .18s, transform .12s;
+  }
+  .icon-btn:hover, .theme-btn:hover { background: var(--accent-soft); border-color: var(--accent); }
+  .icon-btn:active, .theme-btn:active { transform: scale(.97); }
+  .icon-btn:focus-visible, .theme-btn:focus-visible, a:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  .theme-btn svg { width: 18px; height: 18px; }
+  .theme-btn .icon-sun { display: none; }
+  .theme-btn .icon-moon { display: block; }
+  html[data-theme="dark"] .theme-btn .icon-sun { display: block; }
+  html[data-theme="dark"] .theme-btn .icon-moon { display: none; }
+  .theme-label { display: none; }
+
+  .progress {
+    position: absolute;
+    left: 0; bottom: -1px;
+    height: 2px;
+    width: 0%;
+    background: var(--accent);
+    transition: width .1s linear;
+  }
+
+  .nav-toggle { display: none; }
+
+  /* ---------- Sidebar / Sumário ---------- */
+  .sidebar {
+    position: fixed;
+    top: var(--topbar-h);
+    left: 0;
+    bottom: 0;
+    width: var(--sidebar-w);
+    background: var(--bg-soft);
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    z-index: 50;
+    transition: transform .25s ease, background-color .25s ease;
+  }
+
+  .sidebar-inner { padding: 22px 18px 40px; }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    text-decoration: none;
+    color: var(--text);
+    margin-bottom: 22px;
+  }
+  .brand-mark {
+    width: 34px; height: 34px;
+    flex: 0 0 34px;
+    display: grid;
+    place-items: center;
+    border-radius: 9px;
+    background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+    color: var(--accent-contrast);
+    font-weight: 800;
+    font-size: 1rem;
+    letter-spacing: -.02em;
+  }
+  .brand-text { display: flex; flex-direction: column; line-height: 1.15; }
+  .brand-text strong { font-size: .95rem; }
+  .brand-text span { font-size: .72rem; color: var(--text-muted); letter-spacing: .04em; text-transform: uppercase; }
+
+  .toc-title {
+    margin: 0 0 10px;
+    font-size: .7rem;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+
+  .toc ul { list-style: none; margin: 0; padding: 0; }
+  .toc li { margin: 0; }
+
+  .toc a {
+    display: block;
+    padding: 5px 10px 5px 12px;
+    margin: 1px 0;
+    border-left: 2px solid transparent;
+    border-radius: 0 6px 6px 0;
+    color: var(--text-muted);
+    text-decoration: none;
+    font-size: .875rem;
+    line-height: 1.45;
+    transition: color .15s, background .15s, border-color .15s;
+  }
+  .toc a:hover { color: var(--text); background: var(--accent-soft); }
+
+  .toc a.active {
+    color: var(--accent-strong);
+    background: var(--accent-soft);
+    border-left-color: var(--accent);
+    font-weight: 600;
+  }
+  html[data-theme="dark"] .toc a.active { color: var(--accent); }
+
+  .toc .lvl-3 a { padding-left: 24px; font-size: .845rem; }
+  .toc .lvl-4 a { padding-left: 36px; font-size: .815rem; color: var(--text-muted); }
+
+  .sidebar-footer {
+    margin-top: 26px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    font-size: .75rem;
+    color: var(--text-muted);
+    line-height: 1.5;
+  }
+  kbd {
+    display: inline-block;
+    padding: 1px 6px;
+    border: 1px solid var(--border-strong);
+    border-bottom-width: 2px;
+    border-radius: 5px;
+    background: var(--surface);
+    font-family: inherit;
+    font-size: .72rem;
+    font-weight: 700;
+    color: var(--text);
+  }
+
+  .overlay {
+    position: fixed;
+    inset: var(--topbar-h) 0 0 0;
+    background: rgba(0, 0, 0, .45);
+    opacity: 0;
+    visibility: hidden;
+    transition: opacity .2s, visibility .2s;
+    z-index: 45;
+  }
+
+  /* ---------- Conteúdo ---------- */
+  .content {
+    margin-left: var(--sidebar-w);
+    padding: calc(var(--topbar-h) + 40px) 40px 100px;
+    transition: margin-left .25s ease;
+  }
+
+  .content-inner { max-width: 900px; margin: 0 auto; }
+
+  .hero {
+    padding-bottom: 26px;
+    margin-bottom: 34px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  h1 {
+    font-size: clamp(1.7rem, 1.2rem + 1.6vw, 2.35rem);
+    line-height: 1.22;
+    letter-spacing: -.02em;
+    margin: 0 0 16px;
+    font-weight: 750;
+  }
+
+  .lead {
+    font-size: 1.02rem;
+    color: var(--text-muted);
+    margin: 0 0 20px;
+  }
+  .lead strong { color: var(--text); }
+
+  .chips { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 5px 11px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--surface);
+    font-size: .76rem;
+    font-weight: 600;
+    color: var(--text-muted);
+    letter-spacing: .01em;
+  }
+  .chip b { color: var(--accent-strong); font-weight: 700; }
+  html[data-theme="dark"] .chip b { color: var(--accent); }
+
+  h2 {
+    font-size: 1.55rem;
+    line-height: 1.3;
+    letter-spacing: -.015em;
+    margin: 2.6em 0 .7em;
+    padding-top: .2em;
+    font-weight: 720;
+  }
+  h3 {
+    font-size: 1.17rem;
+    line-height: 1.4;
+    margin: 2.1em 0 .6em;
+    font-weight: 700;
+  }
+  h4 {
+    font-size: 1rem;
+    margin: 1.8em 0 .5em;
+    font-weight: 700;
+    color: var(--accent-strong);
+  }
+  html[data-theme="dark"] h4 { color: var(--accent); }
+
+  h2, h3, h4 { scroll-margin-top: calc(var(--topbar-h) + 18px); position: relative; }
+
+  .anchor {
+    margin-left: 8px;
+    color: var(--border-strong);
+    text-decoration: none;
+    font-weight: 500;
+    opacity: 0;
+    transition: opacity .15s, color .15s;
+  }
+  .anchor::after { content: "#"; }
+  h2:hover .anchor, h3:hover .anchor, h4:hover .anchor { opacity: 1; }
+  .anchor:hover { color: var(--accent); }
+
+  p { margin: 0 0 1.05em; }
+
+  a { text-decoration-color: color-mix(in srgb, var(--accent) 40%, transparent); text-underline-offset: 2px; }
+  .content a:not(.anchor) { color: var(--accent-strong); }
+  a:hover { text-decoration-color: var(--accent); }
+  html[data-theme="dark"] .content a:not(.anchor) { color: var(--accent); }
+
+  strong { font-weight: 650; }
+
+  ul, ol { margin: 0 0 1.1em; padding-left: 1.35em; }
+  li { margin: .35em 0; }
+  li > ul, li > ol { margin: .35em 0; }
+
+  hr {
+    border: 0;
+    height: 1px;
+    background: var(--border);
+    margin: 2.6em 0;
+  }
+
+  /* ---------- Código ---------- */
+  code {
+    font-family: ui-monospace, "Cascadia Code", Consolas, "SFMono-Regular", Menlo, monospace;
+    font-size: .855em;
+    background: var(--code-bg);
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    padding: .1em .38em;
+    white-space: nowrap;
+  }
+
+  pre {
+    position: relative;
+    margin: 0 0 1.4em;
+    padding: 18px 18px 16px;
+    background: var(--code-block-bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow-x: auto;
+    box-shadow: var(--shadow);
+    line-height: 1.55;
+  }
+  pre code {
+    background: none;
+    border: 0;
+    padding: 0;
+    font-size: .83rem;
+    white-space: pre;
+    color: var(--text);
+  }
+
+  .copy-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    padding: 5px 10px;
+    border: 1px solid var(--border);
+    border-radius: 7px;
+    background: var(--surface);
+    color: var(--text-muted);
+    font: inherit;
+    font-size: .72rem;
+    font-weight: 600;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity .15s, color .15s, border-color .15s;
+  }
+  pre:hover .copy-btn, .copy-btn:focus-visible { opacity: 1; }
+  .copy-btn:hover { color: var(--accent-strong); border-color: var(--accent); }
+  .copy-btn.copied { color: var(--accent-strong); border-color: var(--accent); opacity: 1; }
+
+  /* ---------- Mermaid ---------- */
+  pre.mermaid {
+    display: block;
+    text-align: center;
+    padding: 20px 14px;
+    background: var(--surface);
+    font-family: ui-monospace, Consolas, monospace;
+    font-size: .8rem;
+    white-space: pre;
+  }
+  pre.mermaid svg { max-width: 100%; height: auto; }
+  pre.mermaid.mermaid-failed { text-align: left; white-space: pre-wrap; color: var(--text-muted); }
+
+  /* ---------- Tabelas ---------- */
+  .table-wrap {
+    margin: 0 0 1.5em;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow-x: auto;
+    background: var(--surface);
+    box-shadow: var(--shadow);
+  }
+  table { width: 100%; border-collapse: collapse; font-size: .875rem; }
+  thead th {
+    background: var(--bg-soft);
+    text-align: left;
+    font-weight: 650;
+    font-size: .78rem;
+    letter-spacing: .03em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+  }
+  tbody td {
+    padding: 11px 14px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+    line-height: 1.55;
+  }
+  tbody tr:last-child td { border-bottom: 0; }
+  tbody tr:nth-child(even) { background: color-mix(in srgb, var(--bg-soft) 55%, transparent); }
+  tbody tr:hover { background: var(--accent-soft); }
+  td code, th code { white-space: nowrap; }
+  .col-center, td.c, th.c { text-align: center; }
+
+  /* ---------- Scrollbars ---------- */
+  .sidebar, pre, .table-wrap {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+  .sidebar::-webkit-scrollbar,
+  pre::-webkit-scrollbar,
+  .table-wrap::-webkit-scrollbar { width: 10px; height: 10px; }
+  .sidebar::-webkit-scrollbar-track,
+  pre::-webkit-scrollbar-track,
+  .table-wrap::-webkit-scrollbar-track { background: transparent; }
+  .sidebar::-webkit-scrollbar-thumb,
+  pre::-webkit-scrollbar-thumb,
+  .table-wrap::-webkit-scrollbar-thumb {
+    background: var(--border-strong);
+    background-clip: padding-box;
+    border: 2px solid transparent;
+    border-radius: 10px;
+  }
+  .sidebar::-webkit-scrollbar-thumb:hover,
+  pre::-webkit-scrollbar-thumb:hover,
+  .table-wrap::-webkit-scrollbar-thumb:hover { background: var(--text-muted); background-clip: padding-box; }
+
+  /* ---------- Callouts ---------- */
+  blockquote {
+    margin: 0 0 1.4em;
+    padding: 14px 18px;
+    background: var(--accent-soft);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 var(--radius) var(--radius) 0;
+    color: var(--text);
+  }
+  blockquote p:last-child { margin-bottom: 0; }
+
+  blockquote.callout-warn {
+    background: var(--warn-bg);
+    border-left-color: var(--warn-border);
+  }
+
+  /* ---------- Botão topo ---------- */
+  .to-top {
+    position: fixed;
+    right: 24px;
+    bottom: 24px;
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: var(--surface);
+    color: var(--text);
+    box-shadow: var(--shadow);
+    cursor: pointer;
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(8px);
+    transition: opacity .2s, visibility .2s, transform .2s, border-color .2s;
+    z-index: 40;
+  }
+  .to-top.show { opacity: 1; visibility: visible; transform: none; }
+  .to-top:hover { border-color: var(--accent); color: var(--accent-strong); }
+  .to-top svg { width: 18px; height: 18px; }
+
+  /* ---------- Responsivo ---------- */
+  @media (max-width: 1000px) {
+    .sidebar { transform: translateX(-100%); box-shadow: 0 0 40px rgba(0,0,0,.18); }
+    .sidebar.open { transform: none; }
+    .content { margin-left: 0; padding: calc(var(--topbar-h) + 28px) 22px 80px; }
+    .nav-toggle { display: inline-flex; }
+    .overlay.show { opacity: 1; visibility: visible; }
+    .topbar-title { font-size: .82rem; }
+  }
+
+  @media (max-width: 600px) {
+    body { font-size: 15.5px; }
+    .content { padding-left: 16px; padding-right: 16px; }
+    .theme-label { display: none; }
+    table { font-size: .82rem; }
+    thead th, tbody td { padding: 9px 11px; }
+    .to-top { right: 16px; bottom: 16px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after { transition: none !important; animation: none !important; }
+  }
+
+  /* ---------- Impressão ---------- */
+  @media print {
+    .topbar, .sidebar, .overlay, .to-top, .copy-btn, .progress { display: none !important; }
+    .content { margin: 0; padding: 0; }
+    body { background: #fff; color: #000; }
+    pre, .table-wrap { box-shadow: none; break-inside: avoid; }
+    h2, h3, h4 { break-after: avoid; }
+    a { color: #000; text-decoration: none; }
+  }
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <button class="icon-btn nav-toggle" id="navToggle" aria-label="Abrir sumário" aria-expanded="false" aria-controls="sidebar">
+    <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+      <path d="M3 6h18M3 12h18M3 18h18"/>
+    </svg>
+  </button>
+
+  <div class="topbar-title">Copiloto de Automações · MobiGo</div>
+
+  <div class="topbar-actions">
+    <button class="theme-btn" id="themeToggle" aria-label="Alternar tema claro/escuro" title="Alternar tema">
+      <svg class="icon-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <circle cx="12" cy="12" r="4.2"/>
+        <path d="M12 2v2.2M12 19.8V22M2 12h2.2M19.8 12H22M4.9 4.9l1.6 1.6M17.5 17.5l1.6 1.6M19.1 4.9l-1.6 1.6M6.5 17.5l-1.6 1.6"/>
+      </svg>
+      <svg class="icon-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <path d="M21 12.8A8.5 8.5 0 1 1 11.2 3a6.8 6.8 0 0 0 9.8 9.8Z"/>
+      </svg>
+      <span class="theme-label">Tema</span>
+    </button>
+  </div>
+
+  <div class="progress" id="progress" aria-hidden="true"></div>
+</header>
+
+<aside class="sidebar" id="sidebar">
+  <div class="sidebar-inner">
+    <a class="brand" href="#top">
+      <span class="brand-mark">CA</span>
+      <span class="brand-text">
+        <strong>Copiloto de Automações</strong>
+        <span>MobiGo</span>
+      </span>
+    </a>
+
+    <nav class="toc" aria-label="Sumário">
+      <p class="toc-title">Sumário</p>
+      <ul id="tocList"></ul>
+    </nav>
+
+    <div class="sidebar-footer">
+      Documento de referência do Copiloto de Automações.<br>
+      Atalhos: <kbd>T</kbd> alterna o tema.
+    </div>
+  </div>
+</aside>
+
+<div class="overlay" id="overlay" hidden></div>
+
+<main class="content" id="content">
+  <div class="content-inner">
+
+    <div class="hero" id="top">
+      <h1>Copiloto de Automações — MobiGo</h1>
+      <p class="lead">
+        Agente de IA que apoia o levantamento de automações da MobiGo: conduz a entrevista, transforma a conversa em
+        mapeamento, mantém o registro de oportunidades e devolve o que ficou pendente.
+      </p>
+
+      <blockquote>
+        <p>
+          <strong>Não é um chatbot sobre a empresa e não automatiza nada.</strong>
+          É um método de levantamento com memória — para o mapeamento não depender de quem lembra do que foi dito.
+        </p>
+      </blockquote>
+
+      <div class="chips">
+        <span class="chip"><b>3</b> skills</span>
+        <span class="chip"><b>22</b> oportunidades mapeadas</span>
+        <span class="chip"><b>5</b> áreas</span>
+        <span class="chip"><b>10</b> regras no <code>AGENTS.md</code></span>
+      </div>
+    </div>
+
+    <h2 id="problema">1. O problema que ele resolve</h2>
+
+    <p>O levantamento começou em planilha, chat e memória. Três consequências:</p>
+
+    <ul>
+      <li><strong>Cada área era mapeada de um jeito diferente</strong>, com profundidade diferente.</li>
+      <li><strong>O que já foi respondido se perdia</strong> — a mesma pergunta voltava na entrevista seguinte.</li>
+      <li><strong>Sem critério comum de prioridade</strong>, comparar uma dor de CRM com uma de Precificação virava opinião.</li>
+    </ul>
+
+    <p>
+      O agente fixa o método (o que perguntar, como registrar, como priorizar) e guarda o estado (o que já foi
+      mapeado). A decisão continua humana.
+    </p>
+
+    <hr>
+
+    <h2 id="o-que-e">2. O que ele é e o que não é</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>É</th><th>Não é</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Registro estruturado de oportunidades de automação</td><td>Executor de automações</td></tr>
+          <tr><td>Método de entrevista e de mapeamento</td><td>Ferramenta de avaliação de desempenho</td></tr>
+          <tr><td>Memória do que já foi respondido</td><td>Fonte de fato sobre a MobiGo</td></tr>
+          <tr><td>Apoio à priorização</td><td>Dono da priorização</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <hr>
+
+    <h2 id="como-funciona">3. Como funciona</h2>
+
+    <p>Quatro camadas, cada uma com um papel — e nenhuma repete a outra:</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Camada</th>
+            <th>Onde</th>
+            <th>O que guarda</th>
+            <th>Quando carrega</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><strong>Regra</strong></td>
+            <td><code>AGENTS.md</code></td>
+            <td>invariantes: o que o agente nunca faz</td>
+            <td>sempre</td>
+          </tr>
+          <tr>
+            <td><strong>Skill</strong></td>
+            <td><code>.agents/skills/&lt;id&gt;/</code></td>
+            <td>procedimento em etapas</td>
+            <td>sob demanda</td>
+          </tr>
+          <tr>
+            <td><strong>Conhecimento</strong></td>
+            <td><code>agent/knowledge/</code></td>
+            <td>referência grande e ocasional</td>
+            <td>sob demanda</td>
+          </tr>
+          <tr>
+            <td><strong>Estado</strong></td>
+            <td><code>dados/</code></td>
+            <td>o que já foi mapeado</td>
+            <td>sempre que precisa decidir</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      A separação é o que mantém o conjunto utilizável: a regra é curta, o procedimento é detalhado, o fato é
+      consultável e o estado muda.
+    </p>
+
+    <hr>
+
+    <h2 id="regras">4. As regras que sustentam tudo</h2>
+
+    <p>Dez regras no <code>AGENTS.md</code>. As cinco que mais mudam o resultado:</p>
+
+    <ol>
+      <li><strong>Não inventar fato sobre a MobiGo.</strong> O que não foi dito pelo entrevistado entra como hipótese, marcada.</li>
+      <li><strong>Sem pontuação, sem tempo, sem economia.</strong> Impacto, volume, facilidade, risco, dependência e tempo são preenchidos só pelo responsável.</li>
+      <li><strong>Mapeamento é registro de oportunidade, não de execução.</strong> Não promete implantação, prazo nem ganho.</li>
+      <li><strong>Não misturar áreas.</strong> Processo de outra área vira dependência ou passagem de bastão.</li>
+      <li><strong>Um mapeamento por área.</strong> Para mudar, edita o existente; nunca cria um segundo.</li>
+    </ol>
+
+    <p>
+      As outras cinco tratam de campos proibidos, escopo, forma de perguntar e de não reintroduzir o que foi
+      retirado do registro de propósito.
+    </p>
+
+    <hr>
+
+    <h2 id="modelo-de-dados">5. Modelo de dados</h2>
+
+    <p>Cada oportunidade é um item em <code>dados/tarefas.json</code>:</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Campo</th><th>Quem escreve</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <code>nome</code> · <code>area</code> · <code>entrevistado</code> · <code>status</code> ·
+              <code>freq</code> · <code>sistemas</code> · <code>dor</code> · <code>ideia</code> · <code>obs</code>
+            </td>
+            <td>agente</td>
+          </tr>
+          <tr>
+            <td>
+              <code>tempo</code> · <code>impacto</code> · <code>volume</code> · <code>facilidade</code> ·
+              <code>risco</code> · <code>dep</code>
+            </td>
+            <td><strong>só o responsável</strong></td>
+          </tr>
+          <tr>
+            <td><code>totalExportado</code> · <code>prioridadeExportada</code></td>
+            <td>derivados do export, nunca editados à mão</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <pre><code>Total = impacto + volume + facilidade + (6 − risco) + (6 − dep)</code></pre>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Faixa</th><th>Total</th><th>Leitura</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Alta</td><td>20–25</td><td>candidata a piloto</td></tr>
+          <tr><td>Média</td><td>15–19</td><td>planejar para a fase seguinte</td></tr>
+          <tr><td>Baixa</td><td>≤ 14</td><td>reavaliar depois</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      Cada nota de 1 a 5 tem escala definida (impacto em horas economizadas por mês, volume por frequência,
+      facilidade por maturidade das regras e dos dados). A escala está no roteiro de entrevista, seção 9 — e é do
+      responsável, não do entrevistado.
+    </p>
+
+    <hr>
+
+    <h2 id="skills">6. As três skills</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Skill</th><th>Quando dispara</th><th>O que entrega</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>roteiro-entrevista</code></td>
+            <td>antes da conversa</td>
+            <td>roteiro personalizado: área nova, aprofundamento ou alinhamento com diretoria/interface</td>
+          </tr>
+          <tr>
+            <td><code>mapear-area</code></td>
+            <td>depois da conversa</td>
+            <td>documento de 7 seções com as oportunidades da área</td>
+          </tr>
+          <tr>
+            <td><code>registrar-tarefas</code></td>
+            <td>quando o item está pronto</td>
+            <td>item gravado em <code>dados/tarefas.json</code>, validado e com backup</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      Elas se encaixam em sequência: <strong>roteiro → entrevista → mapeamento → registro.</strong> Nenhuma delas
+      pontua, estima tempo ou decide prioridade.
+    </p>
+
+    <hr>
+
+    <h2 id="como-se-usa">7. Como se usa</h2>
+
+    <p>
+      <strong>Abra a pasta <code>copiloto/</code>.</strong> A pasta aberta é o que carrega as regras e as skills.
+      Abrir a raiz do workspace não carrega nada disso.
+    </p>
+
+    <p>Exemplos de pedido:</p>
+
+    <ul>
+      <li>"Monte o roteiro da entrevista com a área X."</li>
+      <li>"Mapeie esta área com estas notas: …"</li>
+      <li>"Registre estas tarefas: …"</li>
+      <li>"O que está pendente e com quem?"</li>
+    </ul>
+
+    <p>
+      A conversa não guarda memória entre sessões — o arquivo guarda. Comece conversa nova quando muda o assunto;
+      continue quando ainda está coletando.
+    </p>
+
+    <p>Guia operacional completo: <code>docs/como-usar.md</code>.</p>
+
+    <hr>
+
+    <h2 id="mapeado">8. O que já está mapeado</h2>
+
+    <p>22 oportunidades em 5 áreas, no export de 07/12/2026:</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Área</th><th>Itens</th><th>Situação</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Análise Operacional</td><td>8</td><td>mapeada</td></tr>
+          <tr><td>CRM e Atendimento</td><td>5</td><td>mapeada</td></tr>
+          <tr><td>Notas e Pagamentos</td><td>5</td><td>mapeada</td></tr>
+          <tr><td>Precificação</td><td>3</td><td>mapeada, com 9 oportunidades ainda só no documento da área</td></tr>
+          <tr><td>Produtos Digitais</td><td>1</td><td>concluída</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <hr>
+
+    <h2 id="estado">9. Estado da construção</h2>
+
+    <p>
+      <strong>Pronto:</strong> <code>AGENTS.md</code>, três skills, dois arquivos de conhecimento, registro com
+      validador, documentação.
+    </p>
+
+    <p>
+      <strong>Pendente:</strong> status das entrevistas (só existe na página de controle), 8 pontos factuais que
+      dependem de entrevista ou de outra área.
+    </p>
+
+    <p>
+      <strong>Não previsto:</strong> skill de cálculo de reajuste. Contratos e fórmulas ficam em
+      <code>agent/knowledge/contratos.md</code> e são consultados direto.
+    </p>
+
+    <p>
+      <strong>Risco conhecido:</strong> as três skills ainda não rodaram de ponta a ponta com entrada real. A
+      primeira entrevista é o teste.
+    </p>
+
+    <hr>
+
+    <h2 id="estrutura">10. Estrutura de arquivos</h2>
+
+    <pre><code>copiloto/
+├── AGENTS.md                    regra sempre ativa (16 KB)
+├── README.md                    este documento
+├── .agents/skills/              procedimentos
+│   ├── mapear-area/
+│   ├── registrar-tarefas/       + scripts/validar-registro.ps1
+│   └── roteiro-entrevista/      + references/roteiro-oficial.md
+├── agent/
+│   ├── persona.md               postura e tom
+│   └── knowledge/
+│       ├── contratos.md         reajustes por cliente, índices, penalidades
+│       ├── dre-web.md           especificação do projeto DRE-WEB
+│       └── README.md            o que vai aqui e o que não vai
+├── dados/                       não versionado
+│   ├── tarefas.json             fonte da verdade do registro
+│   ├── _export-2026-12-07.csv   export bruto
+│   └── README.md                contrato dos campos
+└── docs/
+    ├── como-usar.md             onde abrir, o que digitar
+    ├── glossario.md             termos confirmados e lacunas
+    ├── skills.md                como criar e manter skill
+    └── plano-de-migracao.md     o que falta e o que já foi decidido</code></pre>
+
+    <hr>
+
+    <h2 id="decisoes">11. Decisões que não se revertem sem pedido</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Decisão</th><th>Data</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Registro reduzido de 27 para 22 itens; 5 saíram e 2 foram fundidas</td><td>07/12/2026</td></tr>
+          <tr><td>Sem CSV: <code>registrar-tarefas</code> grava só no JSON</td><td>07/12/2026</td></tr>
+          <tr><td>Sem skill de reajuste contratual</td><td>07/12/2026</td></tr>
+          <tr><td>Sem entrevista separada na Precificação: é uma área, um processo</td><td>07/12/2026</td></tr>
+          <tr><td>Legado (<code>AGENTS/</code>) removido depois de preservar o que era único</td><td>07/12/2026</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <hr>
+
+    <h2 id="limites">12. Limites conhecidos</h2>
+
+    <ul>
+      <li><strong>Não lê nem grava a página de controle.</strong> O caminho é gerar o item e o responsável lançar.</li>
+      <li><strong>O export sobrescreve.</strong> Item registrado e ainda não lançado na página desaparece num export novo — por isso todo registro faz backup.</li>
+      <li><strong>Precificação tem dois níveis de detalhe:</strong> 12 oportunidades no documento da área, 3 no registro. As outras 9 nunca foram registradas, não descartadas.</li>
+      <li><strong>Sem git.</strong> O histórico é o backup local.</li>
+    </ul>
+
+    <hr>
+
+    <h2 id="manutencao">13. Para quem for manter</h2>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr><th>Vou mudar…</th><th>Edito</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>comportamento, regra, contexto de área</td><td><code>AGENTS.md</code></td></tr>
+          <tr><td>como uma tarefa é executada</td><td>a skill correspondente</td></tr>
+          <tr><td>fato grande e ocasional</td><td><code>agent/knowledge/</code></td></tr>
+          <tr><td>campos e contrato dos dados</td><td><code>dados/README.md</code> + validador</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>
+      Regras de manutenção: skill nova entra na tabela da seção 9 do <code>AGENTS.md</code>, senão não é encontrada;
+      nada de <code>.md</code> solto na raiz de <code>.agents/skills/</code> — vira uma skill fantasma; o
+      <code>AGENTS.md</code> precisa ficar abaixo de 24 KB por causa do Antigravity.
+    </p>
+
+  </div>
+</main>
+
+
+<button class="to-top" id="toTop" aria-label="Voltar ao topo" title="Voltar ao topo">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+    <path d="M12 19V5M5 12l7-7 7 7"/>
+  </svg>
+</button>
+
+<noscript>
+  <div style="position:fixed;bottom:0;left:0;right:0;padding:10px 16px;background:#e6b422;color:#1a1a1a;font-size:.85rem;z-index:99;text-align:center">
+    Ative o JavaScript para ver o sumário navegável, o controle de tema e os diagramas.
+  </div>
+</noscript>
+
+<script>
+(function () {
+  "use strict";
+
+  var root = document.documentElement;
+  var THEME_KEY = "roota-doc-theme";
+  var themeToggle = document.getElementById("themeToggle");
+
+  /* ---------- Tema ---------- */
+  function currentTheme() { return root.getAttribute("data-theme") || "light"; }
+
+  /* localStorage não persiste em file:// no Chromium; window.name sobrevive à recarga. */
+  function saveTheme(theme) {
+    try { localStorage.setItem(THEME_KEY, theme); } catch (e) {}
+    try {
+      var data = {};
+      try { data = JSON.parse(window.name || "{}"); } catch (e2) { data = {}; }
+      if (!data || typeof data !== "object") data = {};
+      data.__rootaDocTheme = theme;
+      window.name = JSON.stringify(data);
+    } catch (e3) {}
+  }
+
+  function loadTheme() {
+    var v = null;
+    try { v = localStorage.getItem(THEME_KEY); } catch (e) {}
+    if (v === "dark" || v === "light") return v;
+    try {
+      var data = JSON.parse(window.name || "{}");
+      if (data && (data.__rootaDocTheme === "dark" || data.__rootaDocTheme === "light")) {
+        return data.__rootaDocTheme;
+      }
+    } catch (e2) {}
+    return null;
+  }
+
+  function applyTheme(theme, persist) {
+    root.setAttribute("data-theme", theme);
+    if (persist) saveTheme(theme);
+    if (themeToggle) {
+      themeToggle.setAttribute("aria-pressed", theme === "dark" ? "true" : "false");
+      themeToggle.title = theme === "dark" ? "Mudar para tema claro" : "Mudar para tema escuro";
+    }
+    if (window.__renderMermaid) window.__renderMermaid();
+  }
+
+  var stored = loadTheme();
+  var prefersDark = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)").matches;
+  applyTheme(stored === "dark" || stored === "light" ? stored : (prefersDark ? "dark" : "light"), false);
+
+  themeToggle.addEventListener("click", function () {
+    applyTheme(currentTheme() === "dark" ? "light" : "dark", true);
+  });
+
+  document.addEventListener("keydown", function (e) {
+    if (e.key !== "t" && e.key !== "T") return;
+    var t = e.target;
+    if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.isContentEditable)) return;
+    if (e.ctrlKey || e.metaKey || e.altKey) return;
+    applyTheme(currentTheme() === "dark" ? "light" : "dark", true);
+  });
+
+  /* ---------- Sumário automático ---------- */
+  var tocList = document.getElementById("tocList");
+  var headings = Array.prototype.slice.call(
+    document.querySelectorAll(".content-inner h2[id], .content-inner h3[id], .content-inner h4[id]")
+  );
+
+  headings.forEach(function (h) {
+    var level = Number(h.tagName.slice(1));
+    var li = document.createElement("li");
+    li.className = "lvl-" + level;
+
+    var a = document.createElement("a");
+    a.href = "#" + h.id;
+    a.textContent = h.textContent.trim().replace(/\s+/g, " ");
+    li.appendChild(a);
+    tocList.appendChild(li);
+
+    var anchor = document.createElement("a");
+    anchor.className = "anchor";
+    anchor.href = "#" + h.id;
+    anchor.setAttribute("aria-label", "Link para esta seção");
+    anchor.setAttribute("aria-hidden", "true");
+    anchor.tabIndex = -1;
+    h.appendChild(anchor);
+  });
+
+  var tocLinks = Array.prototype.slice.call(tocList.querySelectorAll("a"));
+
+  /* ---------- Scroll: progresso, botão topo e seção ativa ---------- */
+  var progress = document.getElementById("progress");
+  var toTop = document.getElementById("toTop");
+  var activeId = null;
+  var ticking = false;
+
+  function updateOnScroll() {
+    ticking = false;
+
+    var doc = document.documentElement;
+    var scrollTop = window.pageYOffset || doc.scrollTop;
+    var max = doc.scrollHeight - window.innerHeight;
+    var pct = max > 0 ? Math.min(100, Math.max(0, (scrollTop / max) * 100)) : 0;
+    if (progress) progress.style.width = pct + "%";
+
+    if (toTop) toTop.classList.toggle("show", scrollTop > 600);
+
+    var offset = 100;
+    var found = null;
+    for (var i = 0; i < headings.length; i++) {
+      if (headings[i].getBoundingClientRect().top - offset <= 0) found = headings[i];
+      else break;
+    }
+    if (!found && headings.length) found = headings[0];
+
+    var id = found ? found.id : null;
+    if (id && id !== activeId) {
+      activeId = id;
+      tocLinks.forEach(function (a) {
+        var on = a.getAttribute("href") === "#" + id;
+        a.classList.toggle("active", on);
+        if (on) {
+          a.setAttribute("aria-current", "location");
+          var sidebar = document.getElementById("sidebar");
+          var sidebarVisible = window.matchMedia("(min-width: 1001px)").matches || sidebar.classList.contains("open");
+          if (sidebarVisible) {
+            var r = a.getBoundingClientRect();
+            var sr = sidebar.getBoundingClientRect();
+            if (r.top < sr.top + 60 || r.bottom > sr.bottom - 20) {
+              a.scrollIntoView({ block: "nearest" });
+            }
+          }
+        } else {
+          a.removeAttribute("aria-current");
+        }
+      });
+    }
+  }
+
+  window.addEventListener("scroll", function () {
+    if (!ticking) { ticking = true; window.requestAnimationFrame(updateOnScroll); }
+  }, { passive: true });
+  window.addEventListener("resize", updateOnScroll);
+  updateOnScroll();
+
+  /* ---------- Menu mobile ---------- */
+  var sidebar = document.getElementById("sidebar");
+  var overlay = document.getElementById("overlay");
+  var navToggle = document.getElementById("navToggle");
+
+  function closeNav() {
+    sidebar.classList.remove("open");
+    overlay.classList.remove("show");
+    overlay.hidden = true;
+    navToggle.setAttribute("aria-expanded", "false");
+  }
+
+  navToggle.addEventListener("click", function () {
+    var open = sidebar.classList.toggle("open");
+    overlay.hidden = !open;
+    overlay.classList.toggle("show", open);
+    navToggle.setAttribute("aria-expanded", open ? "true" : "false");
+  });
+
+  overlay.addEventListener("click", closeNav);
+  tocLinks.forEach(function (a) {
+    a.addEventListener("click", function () {
+      if (window.matchMedia("(max-width: 1000px)").matches) closeNav();
+    });
+  });
+
+  /* ---------- Copiar código ---------- */
+  document.querySelectorAll("pre:not(.mermaid)").forEach(function (pre) {
+    var btn = document.createElement("button");
+    btn.className = "copy-btn";
+    btn.type = "button";
+    btn.textContent = "Copiar";
+    btn.setAttribute("aria-label", "Copiar código");
+    btn.addEventListener("click", function () {
+      var text = pre.querySelector("code") ? pre.querySelector("code").innerText : pre.innerText;
+      var done = function () {
+        btn.textContent = "Copiado!";
+        btn.classList.add("copied");
+        setTimeout(function () { btn.textContent = "Copiar"; btn.classList.remove("copied"); }, 1800);
+      };
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text, done); });
+      } else {
+        fallbackCopy(text, done);
+      }
+    });
+    pre.appendChild(btn);
+  });
+
+  function fallbackCopy(text, done) {
+    var ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand("copy"); done(); } catch (e) {}
+    document.body.removeChild(ta);
+  }
+
+  /* ---------- Botão topo ---------- */
+  toTop.addEventListener("click", function () {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+})();
+</script>
+
+<script type="module">
+  let mermaid = null;
+  const nodes = Array.from(document.querySelectorAll("pre.mermaid")).map(function (el) {
+    return { el: el, src: el.textContent };
+  });
+
+  try {
+    const mod = await import("https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs");
+    mermaid = mod.default;
+  } catch (e) {
+    nodes.forEach(function (n) { n.el.classList.add("mermaid-failed"); });
+    console.warn("Mermaid não pôde ser carregado (é necessário conexão com a internet).", e);
+  }
+
+  async function render() {
+    if (!mermaid || !nodes.length) return;
+    const dark = document.documentElement.getAttribute("data-theme") === "dark";
+
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: dark ? "dark" : "neutral",
+      securityLevel: "loose",
+      fontFamily: '"Segoe UI", system-ui, sans-serif',
+      flowchart: { curve: "basis", useMaxWidth: true },
+      sequence: { useMaxWidth: true }
+    });
+
+    for (const n of nodes) {
+      n.el.removeAttribute("data-processed");
+      n.el.textContent = n.src;
+    }
+
+    try {
+      await mermaid.run({ nodes: nodes.map(function (n) { return n.el; }) });
+      nodes.forEach(function (n) { n.el.classList.remove("mermaid-failed"); });
+    } catch (err) {
+      nodes.forEach(function (n) { n.el.classList.add("mermaid-failed"); });
+      console.warn("Falha ao renderizar diagrama Mermaid.", err);
+    }
+  }
+
+  window.__renderMermaid = render;
+  await render();
+</script>
+
+</body>
+</html>
